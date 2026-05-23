@@ -1,0 +1,11 @@
+fastapi>=0.111.0
+uvicorn[standard]>=0.29.0
+faster-whisper>=1.0.0
+# CUDA runtime libraries for CTranslate2 (faster-whisper's backend).
+# Unlike onnxruntime-gpu, CTranslate2 does not bundle these — they must be
+# on LD_LIBRARY_PATH. The ENV line in Dockerfile points the linker at them.
+nvidia-cublas-cu12>=12.0
+nvidia-cudnn-cu12>=8.9
+pydantic>=2.7.0
+pydantic-settings>=2.2.0
+python-multipart>=0.0.9

@@ -1,0 +1,85 @@
+services:
+  router:
+    build:
+      context: ./router
+      dockerfile: Dockerfile
+    ports:
+      - "${ROUTER_PORT:-8000}:8000"
+    env_file:
+      - .env
+    extra_hosts:
+      # Lets containers reach the host machine as host.docker.internal on Linux.
+      # On Mac/Windows Docker Desktop this is a no-op (already resolved).
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      tts:
+        condition: service_healthy
+      stt:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+  stt:
+    build:
+      context: ./stt
+      dockerfile: Dockerfile
+    ports:
+      - "${STT_PORT:-8001}:8001"
+    env_file:
+      - .env
+    volumes:
+      # Whisper model weights are downloaded here on first run and reused on restart.
+      - ./models/whisper:/models/whisper
+    deploy:
+      resources:
+        reservations:
+          devices:
+            # Enables NVIDIA GPU passthrough via NVIDIA Container Toolkit.
+            # Requires: nvidia-container-toolkit installed in WSL2.
+            # Falls back to CPU automatically if no GPU device is found.
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      # First run downloads Whisper model weights — allow extra startup time.
+      start_period: 120s
+    restart: unless-stopped
+
+  tts:
+    build:
+      context: ./tts
+      dockerfile: Dockerfile
+    ports:
+      - "${TTS_PORT:-8080}:8080"
+    env_file:
+      - .env
+    volumes:
+      # Model weights (~350 MB) are downloaded here on first run and reused on restart.
+      - ./models/kokoro:/models/kokoro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            # Enables NVIDIA GPU passthrough via NVIDIA Container Toolkit.
+            # Requires: nvidia-container-toolkit installed in WSL2.
+            # Falls back to CPU automatically if no GPU device is found.
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      # First run downloads ~350 MB of model weights — allow extra startup time.
+      start_period: 120s
+    restart: unless-stopped
